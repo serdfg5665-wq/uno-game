@@ -111,8 +111,8 @@ async function createPlayer(v, on){
       time:()=>p.getCurrentTime?.()||0, duration:()=>p.getDuration?.()||0, destroy:()=>p.destroy?.() };
   }
   if(v.type==='vk'){
-    await loadScript('https://vk.com/js/api/videoplayer.js');
-    const f = makeFrame(`https://vk.com/video_ext.php?oid=${v.oid}&id=${v.id}${v.hash?'&hash='+v.hash:''}&hd=2&js_api=1`);
+    await loadScript('https://vk.ru/js/api/videoplayer.js');
+    const f = makeFrame(`https://vk.ru/video_ext.php?oid=${v.oid}&id=${v.id}${v.hash?'&hash='+v.hash:''}&hd=2&js_api=1`);
     stage.append(f);
     const p = VK.VideoPlayer(f); let t=0, d=0;
     const upd = s => { if(s && typeof s.time==='number') t=s.time; if(s && s.duration) d=s.duration };
@@ -154,7 +154,7 @@ const me = rand(), joined = Date.now();
 // video + playing + pos (позиция в момент at по локальным часам)
 let S = {video:null, playing:false, pos:0, at:Date.now(), rev:0, by:''};
 let player=null, ready=false, gen=0, quietUntil=0, adOn=false, holding=false, full=false;
-let lastT=0, lastTick=Date.now(), stuckSince=0, lastFix=0, holdPos=0, localState='paused';
+let autoFor='', lastT=0, lastTick=Date.now(), stuckSince=0, lastFix=0, holdPos=0, localState='paused';
 const peers = new Map(); // id -> {seen, joined, waiting, rtt}
 const target = () => S.pos + (S.playing ? (Date.now()-S.at)/1000 : 0);
 const note = s => { const e=$('note'); if(e) e.textContent = s||'' };
@@ -245,7 +245,7 @@ async function mount(){
   const alive = () => my===gen;
   const slow = setTimeout(()=>{ if(!alive()||ready) return;
     if(S.video.type!=='yt') $('stage').classList.add('tall');
-    note(S.video.type==='yt' ? 'YouTube не отвечает. Включите VPN и нажмите «Перезагрузить плеер».' : 'Если плеер просит проверку «Вы не робот», пройдите её прямо в окне. Потом, если нужно, нажмите «Перезагрузить плеер». С VPN проверка может появляться чаще, попробуйте без него.') }, 8000);
+    note(S.video.type==='yt' ? 'YouTube не отвечает. Включите VPN и нажмите «Перезагрузить плеер».' : 'Если плеер просит проверку «Вы не робот», пройдите её прямо в окне. Если она повторяется по кругу, выключите VPN и разрешите сторонние cookie в настройках браузера.') }, 8000);
   try{
     const p = await createPlayer(S.video, {
       ready:()=>setTimeout(()=>{ if(!alive()) return; ready=true; clearTimeout(slow); $('stage').classList.remove('tall'); note(''); steer(); if(S.playing) note('Если видео не пошло само, нажмите ▶ в плеере') },0),
@@ -308,6 +308,9 @@ function showStatus(){
   $('status').textContent = !online ? 'Нет связи…' : friend ? '🟢 Друг в комнате' : 'Ждём друга';
   $('status').className = friend ? 'on' : '';
   $('start').hidden = S.playing;
+  // оба плеера готовы: запускаем сами, один раз на каждое новое видео
+  const vid = JSON.stringify(S.video);
+  if(S.video && !S.playing && S.pos===0 && S.by===me && ready && friend?.ready && autoFor!==vid){ autoFor=vid; $('start').onclick(); return }
   $('start').disabled = !(S.video && ready && friend && friend.ready);
   $('start').textContent = !S.video ? 'Сначала добавьте видео' : !friend ? 'Ждём друга…' : !ready ? 'Ваш плеер загружается…' : !friend.ready ? 'У друга грузится плеер…' : target()>2 ? '▶ Продолжить вместе' : '▶ Начать вместе';
 }
